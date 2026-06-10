@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power BI 45-Day Course Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; }
+  .container { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+  .header { margin-bottom: 2rem; }
+  .header h1 { font-size: 28px; font-weight: 600; margin-bottom: 4px; }
+  .header p { font-size: 14px; color: #666; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat { background: #fff; border-radius: 12px; padding: 16px; text-align: center; border: 1px solid #e8e8e4; }
+  .stat-val { font-size: 28px; font-weight: 600; color: #1a1a1a; }
+  .stat-lbl { font-size: 12px; color: #888; margin-top: 2px; }
+  .progress-wrap { background: #e8e8e4; border-radius: 99px; height: 10px; margin-bottom: 1.5rem; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: #1D9E75; transition: width 0.5s ease; }
+  .progress-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .phase-tabs { display: flex; gap: 8px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .phase-tab { padding: 7px 16px; border-radius: 99px; font-size: 13px; border: 1px solid #ddd; background: #fff; color: #666; cursor: pointer; transition: all 0.2s; }
+  .phase-tab:hover { border-color: #1D9E75; color: #1D9E75; }
+  .phase-tab.active { background: #1D9E75; color: #fff; border-color: #1D9E75; }
+  .day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 2rem; }
+  .day-card { background: #fff; border: 1px solid #e8e8e4; border-radius: 12px; padding: 14px; cursor: pointer; transition: all 0.2s; }
+  .day-card:hover:not(.locked) { border-color: #1D9E75; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(29,158,117,0.1); }
+  .day-card.done { border-color: #1D9E75; background: #f0faf6; }
+  .day-card.locked { opacity: 0.4; cursor: not-allowed; }
+  .day-card.next { border: 2px solid #1D9E75; }
+  .day-num { font-size: 11px; color: #999; margin-bottom: 5px; }
+  .day-title { font-size: 13px; font-weight: 500; color: #1a1a1a; line-height: 1.4; }
+  .day-footer { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .badge-done { background: #d0f0e3; color: #0a6e4a; }
+  .badge-next { background: #dbeeff; color: #1a5fa0; }
+  .badge-locked { background: #f0f0ec; color: #999; }
+  .day-score { font-size: 11px; color: #1D9E75; font-weight: 600; }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; align-items: center; justify-content: center; padding: 1rem; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; padding: 1.75rem; position: relative; }
+  .modal-close { position: absolute; top: 1rem; right: 1rem; background: #f0f0ec; border: none; border-radius: 50%; width: 30px; height: 30px; font-size: 18px; cursor: pointer; color: #666; display: flex; align-items: center; justify-content: center; line-height: 1; }
+  .modal-close:hover { background: #e0e0dc; }
+  .modal-day-tag { font-size: 12px; color: #1D9E75; font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .modal h2 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .modal-phase { font-size: 13px; color: #888; margin-bottom: 1.25rem; }
+  .learn-box { background: #f8f8f5; border-radius: 10px; padding: 14px 16px; margin-bottom: 1.25rem; font-size: 14px; line-height: 1.75; color: #333; border-left: 3px solid #1D9E75; }
+  .quiz-heading { font-size: 15px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+  .q-block { margin-bottom: 18px; }
+  .q-text { font-size: 13px; font-weight: 500; margin-bottom: 8px; color: #1a1a1a; }
+  .q-opts { display: flex; flex-direction: column; gap: 7px; }
+  .q-opt { padding: 9px 14px; border-radius: 8px; border: 1px solid #e8e8e4; font-size: 13px; cursor: pointer; background: #fff; color: #1a1a1a; text-align: left; transition: all 0.15s; }
+  .q-opt:hover:not(.disabled) { border-color: #1D9E75; background: #f0faf6; }
+  .q-opt.selected { border-color: #1D9E75; background: #e8f7f2; }
+  .q-opt.correct { border-color: #1D9E75; background: #e0f5ec; color: #0a6e4a; font-weight: 500; }
+  .q-opt.wrong { border-color: #e05050; background: #fdf0f0; color: #a02020; }
+  .q-opt.disabled { cursor: not-allowed; }
+  .q-result { font-size: 12px; margin-top: 6px; padding: 6px 10px; border-radius: 6px; }
+  .q-result.pass { background: #e0f5ec; color: #0a6e4a; }
+  .q-result.fail { background: #fdf0f0; color: #a02020; }
+  .modal-footer { margin-top: 1.25rem; display: flex; flex-direction: column; gap: 10px; }
+  .final-result { padding: 12px 16px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+  .final-result.pass { background: #e0f5ec; color: #0a6e4a; }
+  .final-result.fail { background: #fdf0f0; color: #a02020; }
+  .btn { padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #1a1a1a; transition: all 0.15s; }
+  .btn:hover { background: #f5f5f0; }
+  .btn.primary { background: #1D9E75; color: #fff; border-color: #1D9E75; }
+  .btn.primary:hover { background: #178a63; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat-val { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>⚡ Power BI 45-Day Course</h1>
+    <p>Complete each day's lesson and quiz to unlock the next. You need 50%+ on the quiz to mark a day complete.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="s-done">0</div><div class="stat-lbl">Days done</div></div>
+    <div class="stat"><div class="stat-val" id="s-streak">0🔥</div><div class="stat-lbl">Day streak</div></div>
+    <div class="stat"><div class="stat-val" id="s-quiz">0%</div><div class="stat-lbl">Avg quiz score</div></div>
+    <div class="stat"><div class="stat-val" id="s-left">45</div><div class="stat-lbl">Days left</div></div>
+  </div>
+
+  <div class="progress-label" id="prog-label">0 / 45 days complete</div>
+  <div class="progress-wrap"><div class="progress-fill" id="prog-bar" style="width:0%"></div></div>
+
+  <div class="phase-tabs" id="phase-tabs"></div>
+  <div class="day-grid" id="day-grid"></div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+const PHASES = [
+  "🟢 Beginner (Days 1–10)",
+  "🟡 Intermediate (Days 11–20)",
+  "🔵 Advanced (Days 21–30)",
+  "🟣 Service & Sharing (Days 31–37)",
+  "🔴 Pro Level (Days 38–45)"
+];
+
+const DAYS = [
+  { phase:0, title:"What is Power BI?", learn:"Power BI is Microsoft's tool to turn raw data into beautiful charts and dashboards. It has 3 parts: <strong>Desktop</strong> (where you build), <strong>Service</strong> (share online), and <strong>Mobile</strong> (view on phone). Power BI Desktop is completely free to download from Microsoft's website.", quiz:[{q:"Which part of Power BI is used to build reports?",opts:["Power BI Mobile","Power BI Service","Power BI Desktop","Power BI Cloud"],ans:2},{q:"Is Power BI Desktop free to download?",opts:["Yes","No"],ans:0}] },
+  { phase:0, title:"The Power BI Desktop interface", learn:"The interface has 3 views on the left: <strong>Report view</strong> (build visuals), <strong>Data view</strong> (see raw tables), <strong>Model view</strong> (relationships). On the right are 2 panes: <strong>Visualizations</strong> (chart types to pick from) and <strong>Fields</strong> (your data columns). The blank white area in the center is the Canvas — this is where your charts appear.", quiz:[{q:"Where do your charts appear in Power BI Desktop?",opts:["Fields pane","The canvas","Data view","Model view"],ans:1},{q:"Which pane shows your data columns?",opts:["Visualizations","Fields","Report","Format"],ans:1}] },
+  { phase:0, title:"Connecting to Excel data", learn:"Go to <strong>Home → Get Data → Excel</strong>. Browse to your file, select the table or sheet, click Load. Power BI imports the data and shows it in the Fields pane. You can also click <strong>Transform Data</strong> to clean the data in Power Query before loading it into your report.", quiz:[{q:"Which menu option do you use to import data?",opts:["Insert","Home → Get Data","View → Data","File → Import"],ans:1},{q:"After connecting to Excel, your columns appear in which pane?",opts:["Visualizations","Format","Fields","Canvas"],ans:2}] },
+  { phase:0, title:"Understanding tables and columns", learn:"Data in Power BI is stored in <strong>tables</strong> (like Excel sheets). Each table has <strong>columns</strong> (also called fields). For example, a Sales table might have columns: Date, Product, Amount, Region. Each row is one record. You can see all your tables and their data in the <strong>Data View</strong>.", quiz:[{q:"What do we call one row of data in a table?",opts:["Column","Record","Table","Field"],ans:1},{q:"Where can you see your tables and all their rows?",opts:["Report view","Model view","Data view","Fields pane"],ans:2}] },
+  { phase:0, title:"Your first bar chart", learn:"In Report view, click the <strong>Bar chart</strong> icon in Visualizations pane. Then drag a text column (like Product) to the <strong>Axis</strong> field and a number column (like Sales) to the <strong>Values</strong> field. Power BI instantly draws your bar chart! You can resize it by dragging the corners.", quiz:[{q:"What type of column goes on the Axis of a bar chart?",opts:["Number","Text/Category","Date","Any type"],ans:1},{q:"After clicking bar chart, which fields do you fill?",opts:["X and Y","Axis and Values","Row and Column","Label and Size"],ans:1}] },
+  { phase:0, title:"Pie and donut charts", learn:"Pie charts show <strong>parts of a whole</strong>. In Visualizations click the Pie chart icon. Drag a category column to <strong>Legend</strong> and a number column to <strong>Values</strong>. Donut chart works the same but has a hole in the middle — great for showing a KPI in the center. Best used when you have fewer than 6 categories.", quiz:[{q:"What does a pie chart best show?",opts:["Trend over time","Parts of a whole","Comparison of many items","Relationship between 2 numbers"],ans:1},{q:"Pie/donut charts work best when you have?",opts:["Many categories","Fewer than 6 categories","Only 2 values","Date data only"],ans:1}] },
+  { phase:0, title:"Line charts for trends", learn:"Line charts show how a value <strong>changes over time</strong>. Drag a Date column to the Axis and a Number column to Values. Power BI automatically groups by year/month/day. They're perfect for seeing sales trends, growth over months, or spotting seasonal patterns. Always use a date column on the axis.", quiz:[{q:"Line charts are best for showing?",opts:["Parts of a whole","Trends over time","Ranking of items","Relationships between variables"],ans:1},{q:"What type of column usually goes on the Axis of a line chart?",opts:["Number","Text","Date","Boolean"],ans:2}] },
+  { phase:0, title:"Formatting visuals", learn:"Click on any visual, then click the <strong>Format icon</strong> (paint roller 🎨) in the Visualizations pane. You can change title, colors, font size, background, borders and more. The <strong>General</strong> tab controls position and size. Good formatting makes the difference between an amateur report and a professional dashboard.", quiz:[{q:"Which icon opens formatting options for a visual?",opts:["Magnifier","Paint roller","Pencil","Filter funnel"],ans:1},{q:"When should you format your visuals?",opts:["Before adding data","After building the visual","Only for printed reports","Formatting is optional"],ans:1}] },
+  { phase:0, title:"Filters pane basics", learn:"The Filters pane on the right lets you restrict data shown. There are 3 levels: <strong>Visual-level</strong> (affects only one chart), <strong>Page-level</strong> (affects the whole page), and <strong>Report-level</strong> (affects all pages). Drag any column into the Filters pane and pick which values to include or exclude.", quiz:[{q:"How many levels of filters are there in Power BI?",opts:["1","2","3","4"],ans:2},{q:"Which filter level affects every page in the report?",opts:["Visual-level","Page-level","Report-level","Data-level"],ans:2}] },
+  { phase:0, title:"Slicers — interactive filters", learn:"A <strong>Slicer</strong> is a visual filter users can click. Add it from Visualizations → Slicer icon. Drag a column (like Region or Year) to the Field. Now clicking values in the slicer filters all other visuals on the page automatically. Slicers make your dashboards interactive and easy to use for anyone.", quiz:[{q:"What is a slicer?",opts:["A type of chart","A visual filter users can click","A data cleaning tool","A DAX formula"],ans:1},{q:"When you click a value in a slicer, what happens?",opts:["It deletes data","Other visuals on the page get filtered","It exports data","Nothing happens"],ans:1}] },
+  { phase:1, title:"What is Power Query?", learn:"Power Query is Power BI's <strong>data cleaning tool</strong>. Open it by clicking <strong>Transform Data</strong> on the Home tab. Here you can: remove unnecessary columns, fix data types, rename columns, remove duplicates, filter out bad rows, and much more — all without touching the original file. Every step is recorded and can be reversed.", quiz:[{q:"How do you open Power Query?",opts:["File → Open","Home → Transform Data","View → Query","Insert → Table"],ans:1},{q:"Does Power Query permanently change your original data file?",opts:["Yes it overwrites the file","No, it only changes the data inside Power BI"],ans:1}] },
+  { phase:1, title:"Changing data types", learn:"Every column has a <strong>data type</strong>: Text, Whole Number, Decimal, Date, True/False. Getting types right is critical. A Date column stored as Text won't work on a line chart axis. A number stored as Text won't sum correctly. Click the <strong>icon to the left of the column name</strong> in Power Query to change the data type.", quiz:[{q:"Why is setting the correct data type so important?",opts:["It makes the file smaller","Charts and calculations won't work correctly without it","It looks better","No real reason"],ans:1},{q:"Where do you click to change a column's data type in Power Query?",opts:["Column name","Icon left of column name","Right side of column","Bottom status bar"],ans:1}] },
+  { phase:1, title:"Removing columns and rows", learn:"In Power Query: to remove a column, <strong>right-click the column header → Remove</strong>. To remove rows, use <strong>Home → Remove Rows</strong> to remove: top rows, bottom rows, duplicate rows, error rows, or blank rows. Removing unnecessary columns keeps your model small and fast.", quiz:[{q:"How do you remove a column in Power Query?",opts:["Press Delete key","Right-click header → Remove","Drag it outside","File → Remove Column"],ans:1},{q:"To remove duplicate rows, you use which option?",opts:["Filter Rows","Home → Remove Rows → Remove Duplicates","Delete key on keyboard","Sort then manually delete"],ans:1}] },
+  { phase:1, title:"Renaming and reordering columns", learn:"In Power Query, <strong>double-click any column header</strong> to rename it. To reorder, drag the column header left or right. Clean column names like 'Sales Amount' instead of 'sal_amt' or 'Col1' make your Fields pane much easier to work with. Good naming is a habit all professional Power BI developers follow.", quiz:[{q:"How do you rename a column in Power Query?",opts:["Right-click → Rename","Double-click the header","Press F2 key","Format tab → Rename"],ans:1},{q:"Why should you give columns clean descriptive names?",opts:["Required by Power BI rules","Makes the Fields pane easier to use","Improves calculation speed","No real reason"],ans:1}] },
+  { phase:1, title:"Applied Steps panel", learn:"Every action you do in Power Query is recorded as a <strong>Step</strong> in the Applied Steps panel (right side). You can click any step to see what the data looked like at that point in the transformation. Delete a step to undo that transformation. This makes all your data cleaning transparent, documented, and reversible.", quiz:[{q:"What does the Applied Steps panel record?",opts:["Chart history","Every transformation you applied to the data","Filter history only","Error messages"],ans:1},{q:"How do you undo a specific transformation in Power Query?",opts:["Ctrl+Z shortcut","Delete the step in Applied Steps","Click back button","Close without saving"],ans:1}] },
+  { phase:1, title:"Introduction to DAX", learn:"<strong>DAX</strong> (Data Analysis Expressions) is Power BI's formula language. It looks like Excel formulas but works on entire tables and columns. Example: <code>Total Sales = SUM(Sales[Amount])</code>. DAX is used to create two things: <strong>Measures</strong> (calculations done on the fly) and <strong>Calculated Columns</strong> (new columns added to tables).", quiz:[{q:"What does DAX stand for?",opts:["Data Analysis Expressions","Dashboard Analytics Extension","Data Axis Expressions","Dynamic Analysis for Excel"],ans:0},{q:"DAX is used to create which two things?",opts:["Charts and tables","Filters and slicers","Measures and calculated columns","Reports and dashboards"],ans:2}] },
+  { phase:1, title:"Measures vs Calculated Columns", learn:"<strong>Calculated Column</strong>: computed row by row, stored in the table. Example: <code>Profit = Sales[Revenue] - Sales[Cost]</code>. <strong>Measure</strong>: computed on the fly based on current filter context. Example: <code>Total Sales = SUM(Sales[Amount])</code>. Measures are more flexible and memory-efficient — in most cases, prefer Measures over Calculated Columns.", quiz:[{q:"Which is computed row by row and physically stored in the table?",opts:["Measure","Calculated Column","Both","Neither"],ans:1},{q:"Which is generally more flexible and efficient in Power BI?",opts:["Calculated Column","Measure","Both are equal","Neither"],ans:1}] },
+  { phase:1, title:"SUM, COUNT, AVERAGE", learn:"Three essential DAX aggregation functions: <strong>SUM(table[column])</strong> adds all values. <strong>COUNT(table[column])</strong> counts rows with data. <strong>AVERAGE(table[column])</strong> calculates the mean. Example: <code>Avg Order Value = AVERAGE(Orders[Amount])</code>. Create these as Measures by going to the <strong>Modeling tab → New Measure</strong>.", quiz:[{q:"Which DAX function adds all values in a column?",opts:["COUNT","AVERAGE","SUM","TOTAL"],ans:2},{q:"To create a new measure, which tab do you go to?",opts:["Home","Insert","Modeling","View"],ans:2}] },
+  { phase:1, title:"IF function in DAX", learn:"IF in DAX works like Excel: <code>IF(condition, result if true, result if false)</code>. Example: <code>Status = IF(Sales[Amount] > 1000, \"High\", \"Low\")</code>. You can nest IFs: <code>IF(A > 100, \"High\", IF(A > 50, \"Mid\", \"Low\"))</code>. Great for creating category labels from numbers or flagging certain records.", quiz:[{q:"What is the correct DAX IF syntax order?",opts:["IF(condition, true_result, false_result)","IF(true_result, condition, false_result)","IF(false_result, true_result, condition)","IF(condition, false_result, true_result)"],ans:0},{q:"Can you nest an IF inside another IF in DAX?",opts:["Yes","No, not allowed"],ans:0}] },
+  { phase:1, title:"CALCULATE function", learn:"<strong>CALCULATE</strong> is the most powerful DAX function. It evaluates an expression while modifying the filter context. Example: <code>Sales 2023 = CALCULATE(SUM(Sales[Amount]), Sales[Year] = 2023)</code>. It lets you apply specific custom filters inside a measure, overriding whatever filters are active on the report. Essential for advanced analysis.", quiz:[{q:"What makes CALCULATE special?",opts:["It creates charts","It evaluates an expression with modified/custom filters","It counts rows faster","It sorts data"],ans:1},{q:"CALCULATE is generally considered?",opts:["The least used DAX function","The most powerful DAX function","A Power Query tool","A chart formatting option"],ans:1}] },
+  { phase:2, title:"Data model and relationships", learn:"The Data Model connects multiple tables together. In <strong>Model view</strong>, drag a column from one table to a matching column in another table to create a relationship. Example: drag <code>Orders[CustomerID]</code> → <code>Customers[CustomerID]</code>. Once related, visuals can pull data from both tables together in one chart.", quiz:[{q:"Where do you create relationships between tables?",opts:["Report view","Data view","Model view","Power Query Editor"],ans:2},{q:"Relationships are created by?",opts:["Writing a DAX formula","Dragging matching columns between tables","Using slicers","Adding filters"],ans:1}] },
+  { phase:2, title:"Star schema basics", learn:"<strong>Star schema</strong> is the best practice data model design in Power BI. One central <strong>Fact table</strong> (contains numbers: sales amounts, quantities) connects to multiple <strong>Dimension tables</strong> (contain descriptions: product names, customer names, dates). The fact table is in the center — it looks like a star. This design makes reports fast and easy to build.", quiz:[{q:"In a star schema, what is placed at the center?",opts:["Dimension table","Date table","Fact table","Measure table"],ans:2},{q:"Which table type contains descriptive info like product names or city names?",opts:["Fact","Measure","Dimension","Slicer"],ans:2}] },
+  { phase:2, title:"Date table in Power BI", learn:"A proper <strong>Date table</strong> is essential for time intelligence (year-to-date calculations, comparing months). Mark it as a Date Table in <strong>Table Tools → Mark as Date Table</strong>. It needs one row per day, a continuous date range covering all your data, and useful columns like Year, Month Name, Quarter, Week Number, and Day of Week.", quiz:[{q:"Why is a dedicated Date table so important in Power BI?",opts:["Just for formatting","Required for time intelligence calculations like YTD","For slicers only","Not actually needed"],ans:1},{q:"A proper Date table should have?",opts:["One row per month","One row per year","One continuous row per date","One row per quarter"],ans:2}] },
+  { phase:2, title:"DATEADD and time intelligence", learn:"Time intelligence functions work with your Date table. <strong>DATEADD</strong> shifts a date range: <code>Sales LM = CALCULATE([Total Sales], DATEADD(Dates[Date], -1, MONTH))</code> gives last month's sales. <strong>TOTALYTD</strong> calculates year-to-date: <code>YTD Sales = TOTALYTD(SUM(Sales[Amount]), Dates[Date])</code>. These are must-know functions for business dashboards.", quiz:[{q:"What does DATEADD do?",opts:["Adds two dates together","Shifts a date range by a specified period","Converts text to a date","Counts how many dates exist"],ans:1},{q:"Which function calculates a running year-to-date total?",opts:["DATEADD","CALCULATE","TOTALYTD","SUMYTD"],ans:2}] },
+  { phase:2, title:"Drill-through pages", learn:"Drill-through lets users <strong>right-click a data point</strong> in a chart and navigate to a detail page. To set it up: create a new page, add a column to the <strong>Drill-through</strong> field well in the Filters pane, then add detailed visuals. Power BI auto-creates a back button. Perfect for summary pages that link to detailed breakdowns.", quiz:[{q:"How does a user access a drill-through page?",opts:["Click a button","Right-click a data point in a chart","Use a slicer","Double-click a page tab"],ans:1},{q:"When you set up drill-through, Power BI automatically creates?",opts:["A new data table","A back button on the drill-through page","A slicer","A date table"],ans:1}] },
+  { phase:2, title:"Bookmarks and buttons", learn:"<strong>Bookmarks</strong> save a snapshot of your report's current state — which filters are applied, which visuals are visible. Buttons can be linked to bookmarks to create navigation (e.g., show/hide a visual, switch between views). Find bookmarks under <strong>View → Bookmarks</strong>. Add buttons via <strong>Insert → Buttons</strong>.", quiz:[{q:"What does a bookmark save?",opts:["Your raw data","The current state of filters and visuals","Images and logos","DAX formulas"],ans:1},{q:"Where do you find the Bookmarks panel?",opts:["Home tab","Insert tab","View tab","Modeling tab"],ans:2}] },
+  { phase:2, title:"Conditional formatting", learn:"Conditional formatting colors values based on rules. In a table or matrix visual, go to <strong>Format → Conditional formatting</strong>. Options: <strong>Color scale</strong> (gradient from low to high values), <strong>Rules</strong> (red if negative, green if above target), or <strong>Field value</strong> (use a column to determine color). Makes patterns pop instantly without needing a chart.", quiz:[{q:"What does conditional formatting do?",opts:["Adds filter rules","Colors cells or values based on data values","Changes chart types","Adds page borders"],ans:1},{q:"Which of these is a valid conditional formatting option?",opts:["By bookmark name","By measure only","By color scale","By date only"],ans:2}] },
+  { phase:2, title:"Tooltips customization", learn:"By default, hovering over a data point shows basic values. You can create a <strong>custom tooltip page</strong> with rich visuals: create a new page, set its size to Tooltip in <strong>View → Page size → Tooltip</strong>, add charts or KPIs. Then in your main visual's Format pane, set Tooltip to your custom tooltip page. Rich hover experience!", quiz:[{q:"How do you designate a page as a custom tooltip page?",opts:["Right-click the page tab","View → Page size → Tooltip","Insert → Tooltip","Format → Tooltip toggle"],ans:1},{q:"Custom tooltips appear when you?",opts:["Click a data point","Hover over a data point","Press a keyboard shortcut","Apply a filter"],ans:1}] },
+  { phase:2, title:"Row-level security (RLS)", learn:"<strong>RLS</strong> restricts what data each user sees. Go to <strong>Modeling → Manage Roles</strong>. Create a role and add a DAX filter like <code>[Region] = \"North\"</code>. After publishing to Service, assign users to roles in dataset settings. Now each user only sees their region's data even though they're viewing the same report.", quiz:[{q:"What does RLS stand for?",opts:["Report Level Security","Row Level Security","Role Login Setting","Read Level Security"],ans:1},{q:"Where do you create RLS roles in Power BI Desktop?",opts:["Home tab","View tab","Modeling tab → Manage Roles","File → Options"],ans:2}] },
+  { phase:3, title:"Power BI Service overview", learn:"<strong>Power BI Service</strong> (app.powerbi.com) is the online platform for sharing reports. Reports are organized in <strong>Workspaces</strong> (team folders). From Service you can build <strong>Dashboards</strong> (pinned tiles from multiple reports), set up <strong>scheduled refresh</strong>, share with colleagues, and embed in Teams or SharePoint. A Pro license is required for sharing.", quiz:[{q:"What is the web address for Power BI Service?",opts:["powerbi.microsoft.com","app.powerbi.com","office.com/powerbi","powerbi.office.com"],ans:1},{q:"Workspaces in Power BI Service act like?",opts:["Types of charts","Team folders for organizing reports","Data tables","Advanced filters"],ans:1}] },
+  { phase:3, title:"Publishing reports", learn:"In Power BI Desktop, click <strong>Home → Publish</strong>. Sign in with your Microsoft account and select the target Workspace. Your report and dataset upload to Power BI Service. After publishing, share the link with colleagues, embed in Teams, or set up refresh. Any changes require republishing from Desktop.", quiz:[{q:"Which button sends your report from Desktop to Service?",opts:["Save","Share","Publish","Upload"],ans:2},{q:"After publishing, your report lives?",opts:["Only in Desktop","In Power BI Service (browser)","Only as a file on your PC","Via email attachment only"],ans:1}] },
+  { phase:3, title:"Dashboards vs Reports", learn:"<strong>Reports</strong> have multiple pages with interactive visuals — users can drill down and use slicers. <strong>Dashboards</strong> are single-page collections of tiles 'pinned' from reports — they give a quick overview. To create a dashboard: open a report in Service, hover a visual, click the <strong>Pin icon 📌</strong>, and pin to a dashboard.", quiz:[{q:"How many pages can a Power BI Dashboard have?",opts:["Multiple pages","Only one page","Up to 5 pages","Unlimited pages"],ans:1},{q:"How do you add a visual to a Dashboard?",opts:["Copy-paste it","Drag from report","Click Pin icon on the report visual","Use Import option"],ans:2}] },
+  { phase:3, title:"Scheduled data refresh", learn:"Scheduled refresh keeps your published report's data up to date. In Service, open your <strong>dataset settings → Scheduled refresh</strong>. Set frequency (up to 8x daily on Pro, hourly on Premium) and time. For Excel/SharePoint data: refresh works directly. For on-premise SQL/databases: you need to install a <strong>Data Gateway</strong> on your local machine.", quiz:[{q:"What does scheduled refresh do in Power BI Service?",opts:["Refreshes your browser page","Keeps the published report's data up to date","Refreshes all bookmarks","Refreshes slicer selections"],ans:1},{q:"What is needed to refresh data from on-premise databases?",opts:["A VPN connection","A Data Gateway installed locally","An API key","Admin rights in Service"],ans:1}] },
+  { phase:3, title:"Sharing and permissions", learn:"In Service, click <strong>Share</strong> on a report to share via email. You can allow recipients to reshare or build new reports on your data. <strong>Workspace roles</strong>: Admin (full access), Member (edit + publish), Contributor (add content), Viewer (read only). A <strong>Pro license</strong> is required for both the person sharing and the recipient to share reports.", quiz:[{q:"What license is required to share reports with other users?",opts:["Free license","Basic license","Pro license","Premium only"],ans:2},{q:"Which workspace role can only view reports, not edit them?",opts:["Admin","Member","Contributor","Viewer"],ans:3}] },
+  { phase:3, title:"Power BI Mobile app", learn:"The <strong>Power BI Mobile app</strong> (available on iOS and Android) lets you view reports and dashboards anywhere. Set <strong>data alerts</strong> on dashboard tiles to receive push notifications when a KPI crosses your threshold. In Desktop, create a <strong>Mobile layout</strong> (View → Mobile layout) to optimize your report for phone screens.", quiz:[{q:"Power BI Mobile is available on which platforms?",opts:["iOS only","Android only","iOS and Android","Windows Phone only"],ans:2},{q:"What are data alerts in Power BI Mobile?",opts:["Error messages in the app","Notifications when a KPI crosses a set threshold","Filter change alerts","Refresh completion notifications"],ans:1}] },
+  { phase:3, title:"Embedding in Teams and SharePoint", learn:"Bring analytics where your team already works. In <strong>Microsoft Teams</strong>: add a tab to any channel → click + → search for Power BI → select your report. In <strong>SharePoint Online</strong>: edit a page → Insert → Web Part → Power BI → paste the report URL. No need to open a separate browser tab — reports live right inside your workflows.", quiz:[{q:"How do you add a Power BI report as a tab in Microsoft Teams?",opts:["Share the report link","+ Tab → Power BI in Teams","Share button → Teams","Download and attach file"],ans:1},{q:"In SharePoint, Power BI is embedded using a?",opts:["Plugin","App","Web part","Custom iframe code"],ans:2}] },
+  { phase:3, title:"Paginated reports", learn:"<strong>Paginated reports</strong> are designed for printing — think invoices, payslips, financial statements. They're built with <strong>Power BI Report Builder</strong> (free download). They produce pixel-perfect layouts that fit exactly on a page and can loop through thousands of records. Published to Power BI Service Premium workspaces. Very different from regular interactive reports.", quiz:[{q:"Paginated reports are best suited for?",opts:["Interactive drill-down dashboards","Printing and pixel-perfect document layouts","Mobile viewing","Real-time streaming data"],ans:1},{q:"Paginated reports are built using?",opts:["Power BI Desktop","Power Query Editor","Power BI Report Builder","DAX Studio"],ans:2}] },
+  { phase:4, title:"Advanced DAX — RANKX", learn:"<strong>RANKX</strong> ranks a value within a table. Syntax: <code>Product Rank = RANKX(ALL(Products), [Total Sales])</code>. <strong>ALL()</strong> removes all filters so the ranking is across all products regardless of any slicers active. Use it to build 'Top N' measures or rank metrics. Combine with CALCULATE to rank within categories.", quiz:[{q:"Which DAX function is used for ranking values?",opts:["RANK","RANKX","ORDERBY","TOPN"],ans:1},{q:"Why is ALL() used inside RANKX?",opts:["To sort alphabetically","To remove filters so ranking is global across all items","To add new rows","To filter by date"],ans:1}] },
+  { phase:4, title:"Variables in DAX (VAR)", learn:"<strong>VAR</strong> stores a calculated result in a named variable for reuse, making complex formulas readable. Example: <code>VAR TotalSales = SUM(Sales[Amount]) VAR Target = 10000 RETURN IF(TotalSales > Target, \"Met\", \"Not Met\")</code>. Always end a VAR block with <strong>RETURN</strong>. Variables are calculated only once, making formulas more efficient too.", quiz:[{q:"What keyword is required at the end of a VAR block?",opts:["END","RESULT","RETURN","OUTPUT"],ans:2},{q:"What is the main benefit of using VAR in DAX?",opts:["Faster calculations always","Makes complex formulas more readable and maintainable","Adds new data to the model","Required by Power BI for advanced DAX"],ans:1}] },
+  { phase:4, title:"What-if parameters", learn:"What-if parameters let users adjust a number with a slider and see how it impacts calculations. Go to <strong>Modeling → New Parameter</strong>. Set min, max, and increment. Power BI auto-creates a slicer and a measure. Example: create a Discount % parameter (0–50%), then use it in a calculation to show discounted revenue dynamically.", quiz:[{q:"Where do you create a What-if parameter?",opts:["Home → Parameter","Insert → Slicer","Modeling → New Parameter","View → Parameter Panel"],ans:2},{q:"When you create a What-if parameter, Power BI automatically creates?",opts:["A new data table only","Both a slicer and a measure","A new report page","A chart automatically"],ans:1}] },
+  { phase:4, title:"Performance optimization", learn:"Tips for faster reports: (1) Use <strong>Measures over Calculated Columns</strong>. (2) Limit visuals per page to 6–8. (3) Use <strong>Import mode</strong> instead of DirectQuery where possible. (4) Reduce cardinality (avoid unique-ID columns in relationships). (5) Use <strong>Performance Analyzer</strong> (View tab) to measure how long each visual takes to load and find bottlenecks.", quiz:[{q:"Which is generally more efficient for performance?",opts:["Calculated columns","Measures","Both are identical","It depends, no rule"],ans:1},{q:"Which built-in Power BI tool helps you find slow visuals?",opts:["Bookmarks panel","Performance Analyzer","DAX Studio only","Conditional formatting"],ans:1}] },
+  { phase:4, title:"Power BI with Python/R visuals", learn:"Power BI supports <strong>Python and R scripts</strong> as custom visuals. Enable in <strong>File → Options → Python scripting</strong> (or R scripting). Drag columns to the script visual — Power BI passes them as a DataFrame. Write your script to generate matplotlib or ggplot charts. Perfect for statistical analysis, forecasting, or custom visualizations not built into Power BI.", quiz:[{q:"Where do you enable Python scripting in Power BI Desktop?",opts:["Modeling tab","File → Options → Python scripting","View → Python Panel","Insert → Script Visual"],ans:1},{q:"Power BI passes selected columns to your Python script as?",opts:["A CSV file","A pandas DataFrame","A JSON string","An Excel worksheet object"],ans:1}] },
+  { phase:4, title:"Custom visuals from AppSource", learn:"AppSource has hundreds of <strong>community-built custom visuals</strong> for Power BI. In Desktop, click the <strong>three dots (...)</strong> at the bottom of the Visualizations pane → Get more visuals. Popular ones: Chiclet Slicer, Hierarchy Chart, Gantt Chart, Word Cloud, Bullet Chart, Sunburst. All are free to use and integrate seamlessly into your reports.", quiz:[{q:"Where do you find and add custom visuals in Desktop?",opts:["Power BI Service only","File → Custom Visuals","Three dots in Visualizations pane → Get more visuals","Modeling tab → Visuals"],ans:2},{q:"Custom visuals for Power BI are downloaded from?",opts:["GitHub","Microsoft AppSource","Microsoft Store","The Power BI website downloads page"],ans:1}] },
+  { phase:4, title:"Building your first full dashboard", learn:"Putting it all together: (1) <strong>Connect & clean data</strong> in Power Query. (2) Build a <strong>star schema</strong> in Model view. (3) Create <strong>measures</strong> using DAX. (4) Build report pages with slicers, charts, KPI cards, and conditional formatting. (5) <strong>Format</strong> everything professionally. (6) <strong>Publish</strong> to Service. (7) <strong>Share</strong> with your team or embed in Teams.", quiz:[{q:"What is the recommended first step when building a full dashboard?",opts:["Create DAX measures first","Build the charts first","Connect and clean your data first","Publish to Service first"],ans:2},{q:"Publishing to Power BI Service allows you to?",opts:["Edit the raw data","Share the report with your team","Create new database tables","Use Python scripts"],ans:1}] },
+  { phase:4, title:"Real project — Sales dashboard", learn:"Your capstone project: Build a <strong>Sales Dashboard</strong>. Connect a sales Excel file → clean in Power Query → create a Date table → build measures: Total Sales, Month-on-Month Growth, Top Product, Avg Order Value → create visuals: line chart (monthly trend), bar chart (top 10 products by sales), KPI card (total revenue), map (sales by city), slicers (Region + Year).", quiz:[{q:"What does 'MoM Growth' stand for in business dashboards?",opts:["Maximum of Month","Month on Month Growth","Month of Measurement","Mode of Monthly metrics"],ans:1},{q:"A KPI card visual is best for displaying?",opts:["Trends over time","Rankings of items","A single key summary number","Multiple category breakdowns"],ans:2}] },
+  { phase:4, title:"Course complete — next steps", learn:"🎉 Congratulations on completing the 45-day Power BI course! You're now ready for the real world. Next steps: (1) Earn the <strong>PL-300 certification</strong> (Microsoft Power BI Data Analyst Associate). (2) Practice on real datasets from <strong>Kaggle.com</strong>. (3) Build a <strong>portfolio</strong> of 3 dashboards to show employers. (4) Join the <strong>Power BI Community</strong> at community.powerbi.com.", quiz:[{q:"What is the exam code for the Power BI Data Analyst certification?",opts:["PL-100","PL-200","PL-300","PL-400"],ans:2},{q:"Where can you find free real-world datasets to practice with?",opts:["Only use your company's data","Kaggle.com","Power BI only","Microsoft-provided only"],ans:1}] }
+];
+
+let state = { done: [], quizScores: {}, streak: 0, lastDate: null };
+try { const s = localStorage.getItem('pbi45_v2'); if(s) state = JSON.parse(s); } catch(e){}
+
+function save() { try { localStorage.setItem('pbi45_v2', JSON.stringify(state)); } catch(e){} }
+
+function updateStats() {
+  const done = state.done.length;
+  document.getElementById('s-done').textContent = done;
+  document.getElementById('s-streak').textContent = (state.streak||0) + '🔥';
+  document.getElementById('s-left').textContent = 45 - done;
+  const scores = Object.values(state.quizScores);
+  const avg = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : 0;
+  document.getElementById('s-quiz').textContent = avg + '%';
+  const pct = Math.round(done/45*100);
+  document.getElementById('prog-bar').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = done + ' / 45 days complete (' + pct + '%)';
+}
+
+let activePhase = 0;
+function renderPhaseTabs() {
+  const el = document.getElementById('phase-tabs');
+  el.innerHTML = PHASES.map((p,i) => `<button class="phase-tab${i===activePhase?' active':''}" onclick="setPhase(${i})">${p}</button>`).join('');
+}
+function setPhase(i) { activePhase = i; renderPhaseTabs(); renderGrid(); }
+
+function renderGrid() {
+  const el = document.getElementById('day-grid');
+  const days = DAYS.map((d,i) => ({...d, idx:i})).filter(d => d.phase === activePhase);
+  el.innerHTML = days.map(d => {
+    const dayNum = d.idx + 1;
+    const isDone = state.done.includes(d.idx);
+    const isNext = !isDone && (d.idx === 0 || state.done.includes(d.idx - 1));
+    const isLocked = !isDone && !isNext;
+    let cls = 'day-card';
+    if(isDone) cls += ' done';
+    else if(isNext) cls += ' next';
+    else cls += ' locked';
+    const badge = isDone ? '<span class="badge badge-done">✓ Done</span>' :
+                  isNext ? '<span class="badge badge-next">▶ Up next</span>' :
+                  '<span class="badge badge-locked">🔒 Locked</span>';
+    const score = state.quizScores[d.idx] !== undefined ? `<span class="day-score">${state.quizScores[d.idx]}%</span>` : '';
+    return `<div class="${cls}" onclick="openDay(${d.idx})">
+      <div class="day-num">Day ${dayNum}</div>
+      <div class="day-title">${d.title}</div>
+      <div class="day-footer">${badge}${score}</div>
+    </div>`;
+  }).join('');
+}
+
+let currentDay = null, currentAnswers = {}, quizSubmitted = false;
+
+function openDay(idx) {
+  const isDone = state.done.includes(idx);
+  const isNext = !isDone && (idx === 0 || state.done.includes(idx - 1));
+  if(!isDone && !isNext) return;
+  currentDay = idx;
+  currentAnswers = {};
+  quizSubmitted = false;
+  renderModal(idx);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function renderModal(idx) {
+  const d = DAYS[idx];
+  const isDone = state.done.includes(idx);
+  const score = state.quizScores[idx];
+  let html = `<div class="modal-day-tag">Day ${idx+1} of 45 · ${PHASES[d.phase]}</div>
+    <h2>${d.title}</h2>
+    ${score !== undefined ? `<div class="modal-phase">Quiz score: <strong>${score}%</strong></div>` : '<div class="modal-phase">Complete the quiz to mark this day done</div>'}
+    <div class="learn-box">${d.learn}</div>
+    <div class="quiz-heading">📝 Quiz time</div>`;
+  d.quiz.forEach((q, qi) => {
+    html += `<div class="q-block"><div class="q-text">Q${qi+1}. ${q.q}</div><div class="q-opts">`;
+    q.opts.forEach((opt, oi) => {
+      html += `<button class="q-opt" id="opt-${qi}-${oi}" onclick="selectOpt(${qi},${oi})">${String.fromCharCode(65+oi)}. ${opt}</button>`;
+    });
+    html += `</div><div id="res-${qi}"></div></div>`;
+  });
+  html += `<div class="modal-footer">`;
+  if(!isDone || !quizSubmitted) {
+    html += `<div class="btn-row"><button class="btn primary" onclick="submitQuiz()">Submit answers ↗</button></div>`;
+  }
+  html += `</div>`;
+  document.getElementById('modal-content').innerHTML = html;
+}
+
+function selectOpt(qi, oi) {
+  if(quizSubmitted) return;
+  for(let i = 0; i < 4; i++) {
+    const b = document.getElementById(`opt-${qi}-${i}`);
+    if(b) { b.classList.remove('selected'); b.style.borderColor = ''; }
+  }
+  const btn = document.getElementById(`opt-${qi}-${oi}`);
+  if(btn) btn.classList.add('selected');
+  currentAnswers[qi] = oi;
+}
+
+function submitQuiz() {
+  const d = DAYS[currentDay];
+  if(Object.keys(currentAnswers).length < d.quiz.length) {
+    alert('Please answer all ' + d.quiz.length + ' questions first!'); return;
+  }
+  quizSubmitted = true;
+  let correct = 0;
+  d.quiz.forEach((q, qi) => {
+    const chosen = currentAnswers[qi];
+    const right = q.ans;
+    q.opts.forEach((_, oi) => {
+      const btn = document.getElementById(`opt-${qi}-${oi}`);
+      if(!btn) return;
+      btn.classList.add('disabled');
+      btn.classList.remove('selected');
+      if(oi === right) btn.classList.add('correct');
+      else if(oi === chosen && chosen !== right) btn.classList.add('wrong');
+    });
+    if(chosen === right) correct++;
+    const res = document.getElementById(`res-${qi}`);
+    if(res) {
+      res.innerHTML = chosen === right
+        ? '<div class="q-result pass">✓ Correct!</div>'
+        : `<div class="q-result fail">✗ Correct answer: ${String.fromCharCode(65+right)}. ${q.opts[right]}</div>`;
+    }
+  });
+  const pct = Math.round(correct / d.quiz.length * 100);
+  state.quizScores[currentDay] = pct;
+  if(pct >= 50 && !state.done.includes(currentDay)) {
+    state.done.push(currentDay);
+    const today = new Date().toDateString();
+    if(state.lastDate === new Date(Date.now() - 86400000).toDateString()) {
+      state.streak = (state.streak || 0) + 1;
+    } else if(state.lastDate !== today) {
+      state.streak = 1;
+    }
+    state.lastDate = today;
+  }
+  save(); updateStats(); renderGrid();
+  const footer = document.querySelector('.modal-footer');
+  if(footer) {
+    const msg = pct >= 50
+      ? `<div class="final-result pass">🎉 You scored ${pct}% — Day ${currentDay+1} complete! Well done!</div>`
+      : `<div class="final-result fail">You scored ${pct}%. You need 50%+ to complete this day. Review and try again tomorrow!</div>`;
+    footer.innerHTML = msg + `<div class="btn-row" style="margin-top:10px"><button class="btn primary" onclick="closeModal()">Close</button></div>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  currentDay = null;
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if(e.target === this) closeModal();
+});
+
+renderPhaseTabs();
+renderGrid();
+updateStats();
+</script>
+</body>
+</html>
